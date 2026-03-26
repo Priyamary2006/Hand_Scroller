@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Hand Gesture Scroll</title>
+
+<style>
+  body {
+    height: 3000px;
+    margin: 0;
+    font-family: "Poppins", sans-serif;
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: white;
+  }
+
+  .hero {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .card {
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(15px);
+    border-radius: 20px;
+    padding: 30px 40px;
+    max-width: 420px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+    text-align: center;
+    animation: fadeIn 1.2s ease;
+  }
+
+  .card h1 {
+    font-size: 26px;
+    margin-bottom: 10px;
+  }
+
+  .card p {
+    font-size: 14px;
+    opacity: 0.85;
+  }
+
+  .gesture {
+    font-size: 40px;
+    margin-top: 15px;
+    animation: swipe 1.5s infinite;
+  }
+
+  video, canvas {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    width: 260px;
+    border-radius: 18px;
+    border: 2px solid rgba(255,255,255,0.3);
+    box-shadow: 0 0 30px rgba(0,255,255,0.4);
+    background: black;
+  }
+
+  footer {
+    position: fixed;
+    bottom: 15px;
+    left: 20px;
+    font-size: 13px;
+    opacity: 0.7;
+  }
+
+  @keyframes swipe {
+    0% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+    100% { transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+
+<body>
+
+  <!-- UI -->
+  <div class="hero">
+    <div class="card">
+      <h1>🖐️ Gesture Scroll</h1>
+      <p>
+        Scroll the page using your hand.<br>
+        Move your hand <b>up</b> or <b>down</b> in front of the camera.
+      </p>
+      <div class="gesture">⬆️ ✋ ⬇️</div>
+    </div>
+  </div>
+
+  <footer>
+    Powered by MediaPipe • Webcam Gesture Control
+  </footer>
+
+  <!-- Camera -->
+  <video id="video" autoplay muted playsinline></video>
+  <canvas id="canvas"></canvas>
+
+  <!-- MediaPipe Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+  <!-- Gesture Logic -->
+  <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    let lastY = null;
+
+    const hands = new Hands({
+      locateFile: (file) =>
+        `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.7
+    });
+
+    hands.onResults(results => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+      if (results.multiHandLandmarks) {
+        for (const landmarks of results.multiHandLandmarks) {
+
+          drawConnectors(ctx, landmarks, HAND_CONNECTIONS, {color: "#00FF00"});
+          drawLandmarks(ctx, landmarks, {color: "#FF0000"});
+
+          const palmY = landmarks[9].y;
+
+          if (lastY !== null) {
+            const diff = lastY - palmY;
+
+            if (Math.abs(diff) > 0.01) {
+              window.scrollBy({
+                top: diff * 600,
+                behavior: "smooth"
+              });
+            }
+          }
+          lastY = palmY;
+        }
+      }
+    });
+
+    const camera = new Camera(video, {
+      onFrame: async () => {
+        await hands.send({ image: video });
+      },
+      width: 640,
+      height: 480
+    });
+
+    camera.start();
+
+    canvas.width = 640;
+    canvas.height = 480;
+  </script>
+
+</body>
+</html>
